@@ -1,0 +1,231 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// User model for authentication and user management
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  password      String
+  role          UserRole  @default(USER)
+  image         String?
+  companyId     String?
+  verified      Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Relations
+  reviews       Review[]
+  comparisons   Comparison[]
+  vendor        Vendor?   @relation(fields: [companyId], references: [id])
+}
+
+enum UserRole {
+  USER
+  VENDOR
+  ADMIN
+}
+
+// Vendor/Company model
+model Vendor {
+  id            String    @id @default(cuid())
+  companyName   String
+  slug          String    @unique
+  website       String?
+  description   String?
+  logo          String?
+  contactEmail  String?
+  verified      Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Relations
+  products      Product[]
+  users         User[]
+}
+
+// Category model for organizing software
+model Category {
+  id            String    @id @default(cuid())
+  name          String
+  slug          String    @unique
+  description   String?
+  icon          String?
+  parentId      String?
+  createdAt     DateTime  @default(now())
+  
+  // Relations
+  parent        Category?  @relation("CategoryToCategory", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  children      Category[] @relation("CategoryToCategory")
+  products      Product[]
+  features      Feature[]
+}
+
+// Software Product model
+model Product {
+  id              String    @id @default(cuid())
+  name            String
+  slug            String    @unique
+  description     String?
+  longDescription String?
+  logo            String?
+  website         String?
+  vendorId        String
+  categoryId      String
+  pricingModel    PricingModel @default(FREEMIUM)
+  startingPrice   Float?
+  currency        String    @default("USD")
+  avgRating       Float     @default(0)
+  totalReviews    Int       @default(0)
+  featured        Boolean   @default(false)
+  verified        Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  // Relations
+  vendor          Vendor    @relation(fields: [vendorId], references: [id])
+  category        Category  @relation(fields: [categoryId], references: [id])
+  reviews         Review[]
+  features        ProductFeature[]
+  screenshots     Screenshot[]
+  comparisons     ComparisonProduct[]
+}
+
+enum PricingModel {
+  FREE
+  FREEMIUM
+  SUBSCRIPTION
+  ONE_TIME
+  QUOTE_BASED
+}
+
+// Feature model
+model Feature {
+  id            String    @id @default(cuid())
+  name          String
+  description   String?
+  categoryId    String
+  createdAt     DateTime  @default(now())
+  
+  // Relations
+  category      Category  @relation(fields: [categoryId], references: [id])
+  products      ProductFeature[]
+}
+
+// Many-to-many relationship between Product and Feature
+model ProductFeature {
+  id            String    @id @default(cuid())
+  productId     String
+  featureId     String
+  hasFeature    Boolean   @default(true)
+  description   String?
+  
+  // Relations
+  product       Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  feature       Feature   @relation(fields: [featureId], references: [id], onDelete: Cascade)
+  
+  @@unique([productId, featureId])
+}
+
+// Review model
+model Review {
+  id            String    @id @default(cuid())
+  productId     String
+  userId        String
+  rating        Int       // 1-5
+  title         String
+  content       String
+  pros          String?
+  cons          String?
+  verified      Boolean   @default(false)
+  helpfulCount  Int       @default(0)
+  approved      Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  // Relations
+  product       Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user          User      @relation(fields: [userId], references: [id])
+  votes         ReviewVote[]
+}
+
+// Review voting system
+model ReviewVote {
+  id            String    @id @default(cuid())
+  reviewId      String
+  userId        String
+  helpful       Boolean
+  createdAt     DateTime  @default(now())
+  
+  // Relations
+  review        Review    @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  
+  @@unique([reviewId, userId])
+}
+
+// Screenshot model for product images
+model Screenshot {
+  id            String    @id @default(cuid())
+  productId     String
+  url           String
+  caption       String?
+  order         Int       @default(0)
+  createdAt     DateTime  @default(now())
+  
+  // Relations
+  product       Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+// Comparison model for saved comparisons
+model Comparison {
+  id            String    @id @default(cuid())
+  userId        String
+  name          String?
+  createdAt     DateTime  @default(now())
+  
+  // Relations
+  user          User      @relation(fields: [userId], references: [id])
+  products      ComparisonProduct[]
+}
+
+// Many-to-many relationship for comparisons
+model ComparisonProduct {
+  id            String    @id @default(cuid())
+  comparisonId  String
+  productId     String
+  
+  // Relations
+  comparison    Comparison @relation(fields: [comparisonId], references: [id], onDelete: Cascade)
+  product       Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  
+  @@unique([comparisonId, productId])
+}
+
+// Lead generation model
+model Lead {
+  id            String    @id @default(cuid())
+  productId     String
+  name          String
+  email         String
+  company       String?
+  phone         String?
+  message       String?
+  status        LeadStatus @default(NEW)
+  createdAt     DateTime  @default(now())
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  CONVERTED
+  LOST
+}
